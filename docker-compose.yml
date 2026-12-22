@@ -1,0 +1,56 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: vam_mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-vamgroup_vam}
+      MYSQL_USER: ${DB_USER:-vamgroup_tu}
+      MYSQL_PASSWORD: ${DB_PASS:-CHANGE_ME_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-CHANGE_ME_DB_PASSWORD}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - vam_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u ${DB_USER:-vamgroup_tu} -p${DB_PASS:-CHANGE_ME_DB_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vam_web
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-vamgroup_vam}
+      DB_USER: ${DB_USER:-vamgroup_tu}
+      DB_PASS: ${DB_PASS:-CHANGE_ME_DB_PASSWORD}
+      SESSION_SECRET: ${SESSION_SECRET:-vam-group-session-secret-change-in-production-2026}
+      GUEST_COOKIE_SECRET: ${GUEST_COOKIE_SECRET:-vam-group-guest-cookie-secret-change-in-production-2026}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    volumes:
+      - vam_uploads:/app/uploads
+
+volumes:
+  vam_mysql_data:
+  vam_uploads:
